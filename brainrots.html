@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Steal a Brainrot Tycoon - 3D Stacking Edition</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Arial Black', sans-serif; }
+        body { background-color: #0f172a; color: white; display: flex; flex-direction: column; align-items: center; padding: 15px; min-height: 100vh; user-select: none; overflow-x: hidden; }
+        .header { text-align: center; margin-bottom: 10px; width: 100%; max-width: 1000px; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+        h1 { color: #a855f7; text-shadow: 2px 2px 0px #000; font-size: 2rem; }
+        .stats-bar { display: flex; flex-direction: column; gap: 5px; font-size: 1.1rem; color: #eab308; background: #1e293b; padding: 10px 20px; border-radius: 8px; border: 2px solid #334155; text-align: center; width: 100%; }
+        
+        .controls-row { display: flex; justify-content: center; gap: 40px; width: 100%; margin-top: 5px; }
+        .control-pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; width: 150px; background: #1e293b; padding: 8px; border-radius: 12px; border: 2px solid #475569; }
+        .ctrl-btn { background: #334155; color: white; border: none; font-weight: bold; border-radius: 6px; padding: 10px 0; font-size: 1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .ctrl-btn:active { background: #64748b; }
+        .attack-btn { grid-column: span 3; background: #eab308; color: black; margin-top: 3px; font-size: 0.8rem; padding: 6px 0; }
+
+        .game-layout { display: flex; gap: 15px; margin-top: 15px; width: 100%; max-width: 1000px; }
+        
+        #gameCanvasContainer { 
+            width: 750px;
+            height: 500px;
+            position: relative;
+            border: 4px solid #a855f7; 
+            border-radius: 12px; 
+            overflow: hidden;
+            background: #020617;
+        }
+        canvas { display: block; width: 100%; height: 100%; }
+
+        #announcement-banner {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #ff477e;
+            color: white;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            border: 3px solid #fff;
+            box-shadow: 0 0 15px #ff477e;
+            z-index: 100;
+            display: none;
+            animation: blinker 0.6s linear infinite;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        @keyframes blinker { 50% { opacity: 0.3; } }
+
+        .side-panel { flex: 1; background-color: #1e293b; border: 3px solid #a855f7; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 12px; height: 500px; }
+        .panel-section { background: #0f172a; padding: 8px; border-radius: 8px; border: 1px solid #334155; }
+        .section-title { color: #a855f7; font-size: 0.9rem; margin-bottom: 6px; text-align: center; border-bottom: 2px solid #1e293b; padding-bottom: 4px; }
+        .shop-btn { width: 100%; padding: 6px; color: white; border: none; font-weight: bold; border-radius: 6px; cursor: pointer; margin-top: 5px; font-size: 0.75rem; }
+
+        .three-label {
+            position: absolute;
+            z-index: 10;
+            transform: translate(-50%, -100%);
+            color: white;
+            font-size: 11px;
+            background: rgba(15, 23, 42, 0.85);
+            padding: 2px 6px;
+            border-radius: 4px;
+            border: 1px solid #475569;
+            pointer-events: none;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .master-admin-bar { margin-top: 15px; background: #1e293b; border: 3px dashed #eab308; border-radius: 12px; padding: 15px; width: 100%; max-width: 1000px; }
+        .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 10px; }
+        .admin-card { background: #0f172a; padding: 8px; border-radius: 6px; border: 1px solid #475569; display: flex; flex-direction: column; gap: 6px; }
+        .admin-card label { font-size: 0.75rem; color: #cbd5e1; font-family: sans-serif; }
+        .admin-input { padding: 6px; border-radius: 4px; border: 1px solid #334155; background: #1e293b; color: white; font-size: 0.85rem; }
+        .admin-action-btn { background: #eab308; color: black; border: none; padding: 6px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 0.8rem; }
+        .price-legend { font-size: 0.7rem; color: #cbd5e1; list-style: none; margin-top: 5px; }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🥷 STEAL A BRAINROT TYCOON 3D 👽</h1>
+        
+        <div class="stats-bar">
+            <div>🟢 P1 Cash: $<span id="p1-money-txt">50</span> | Rebirths: <span id="p1-rebirth-txt">0</span></div>
+            <div>🔴 P2 Cash: $<span id="p2-money-txt">50</span> | Rebirths: <span id="p2-rebirth-txt">0</span></div>
+        </div>
+
+        <div class="controls-row">
+            <div class="control-pad" style="border-color: #06b6d4;">
+                <div style="grid-column: span 3; text-align:center; font-size:0.7rem; color:#06b6d4;">P1 WASD</div>
+                <div></div><button class="ctrl-btn" onmousedown="keys['w']=true" onmouseup="keys['w']=false" onmouseleave="keys['w']=false">▲</button><div></div>
+                <button class="ctrl-btn" onmousedown="keys['a']=true" onmouseup="keys['a']=false" onmouseleave="keys['a']=false">◀</button>
+                <button class="ctrl-btn" onmousedown="keys['s']=true" onmouseup="keys['s']=false" onmouseleave="keys['s']=false">▼</button>
+                <button class="ctrl-btn" onmousedown="keys['d']=true" onmouseup="keys['d']=false" onmouseleave="keys['d']=false">▶</button>
+                <button class="ctrl-btn attack-btn" onclick="p1Attack()">SWING (SPACE)</button>
+            </div>
+
+            <div class="control-pad" style="border-color: #ef4444;">
+                <div style="grid-column: span 3; text-align:center; font-size:0.7rem; color:#ef4444;">P2 ARROWS</div>
+                <div></div><button class="ctrl-btn" onmousedown="keys['arrowup']=true" onmouseup="keys['arrowup']=false" onmouseleave="keys['arrowup']=false">▲</button><div></div>
+                <button class="ctrl-btn" onmousedown="keys['arrowleft']=true" onmouseup="keys['arrowleft']=false" onmouseleave="keys['arrowleft']=false">◀</button>
+                <button class="ctrl-btn" onmousedown="keys['arrowdown']=true" onmouseup="keys['arrowdown']=false" onmouseleave="keys['arrowdown']=false">▼</button>
+                <button class="ctrl-btn" onmousedown="keys['arrowright']=true" onmouseup="keys['arrowright']=false" onmouseleave="keys['arrowright']=false">▶</button>
+                <button class="ctrl-btn attack-btn" style="background:#ef4444; color:white;" onclick="p2Attack()">SWING (ENTER)</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="game-layout">
+        <div id="gameCanvasContainer">
+            <div id="announcement-banner">📢 STRAWBERRY ELEPHANT HAD SPAWNED!!! 🐘🍓</div>
+            <div id="html-labels-layer"></div>
+        </div>
+
+        <div class="side-panel">
+            <div class="panel-section">
+                <div class="section-title">Item Prices</div>
+                <ul class="price-legend">
+                    <li>🚽 Skibidi: $40 ($2/s)</li>
+                    <li>🍕 Fanum: $100 ($6/s)</li>
+                    <li>🥤 Grimace: $250 ($15/s)</li>
+                    <li style="color:#ff477e; font-size: 0.6rem;">🐘 Elephant: <br>1 Quad ($1 Tril/s)</li>
+                </ul>
+            </div>
+
+            <div class="panel-section">
+                <div class="section-title">P1 Shop</div>
+                <button class="shop-btn" style="background:#22c55e; color: black;" onclick="triggerRebirth(1)">Rebirth - $1000</button>
+            </div>
+            <div class="panel-section">
+                <div class="section-title">P2 Shop</div>
+                <button class="shop-btn" style="background:#ef4444; color: white;" onclick="triggerRebirth(2)">Rebirth - $1000</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="master-admin-bar">
+        <div style="color: #eab308; font-size: 1.1rem;">⚡ REAL-TIME DEVELOPER ADMIN MATRIX PANEL</div>
+        <div class="admin-grid">
+            <div class="admin-card">
+                <label>Adjust Cash (Both Players)</label>
+                <input type="number" id="admCash" class="admin-input" value="2000000000000000">
+                <button class="admin-action-btn" onclick="adminGiveCash()">Set Cash Balance</button>
+            </div>
+            <div class="admin-card">
+                <label>Mutation Hacks Engine</label>
+                <button class="admin-action-btn" id="btn-force-gold" style="background:#facc15; color:black;" onclick="toggleForceGold()">Force Gold Mode: OFF</button>
+                <button class="admin-action-btn" id="btn-force-omega" style="background:#ec4899; color:white; margin-top:4px;" onclick="toggleForceOmega()">Force Omega Mode: OFF</button>
+            </div>
+            <div class="admin-card">
+                <label>Spawning Utility Commands</label>
+                <button class="admin-action-btn" style="background:#3b82f6; color:white; margin-top:12px;" onclick="spawnAllBrainrots()">🧬 SPAWN ALL BRAINROTS (STACKS)</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let p1Money = 50, p1Rebirths = 0;
+        let p2Money = 50, p2Rebirths = 0;
+        let forceGoldSpawns = false;
+        let forceOmegaSpawns = false;
+
+        let p1 = { x: -20, z: 18, speed: 0.35, holding: null, isSwinging: false, swingTimer: 0, isStunned: false, stunTimer: 0, stealProgress: 0 };
+        let p2 = { x: 20, z: -18, speed: 0.35, holding: null, isSwinging: false, swingTimer: 0, isStunned: false, stunTimer: 0, stealProgress: 0 };
+
+        const p1Base = { x: -23, z: 15, w: 12, d: 10 };
+        const p2Base = { x: 23, z: -15, w: 12, d: 10 };
+
+        let wildItems = [];
+        let p1Units = [];
+        let p2Units = [];
+        let keys = {};
+
+        const commonPool = [
+            { name: 'Skibidi', emoji: '🚽', value: 2, cost: 40, color: 0x64748b },
+            { name: 'Fanum', emoji: '🍕', value: 6, cost: 100, color: 0xf97316 },
+            { name: 'Grimace', emoji: '🥤', value: 15, cost: 250, color: 0x8b5cf6 }
+        ];
+        const rareElephant = { name: 'StrawberryElephant', emoji: '🐘🍓', value: 1000000000000, cost: 1000000000000000, color: 0xff477e };
+
+        const container = document.getElementById('gameCanvasContainer');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x020617);
+
+        const camera = new THREE.PerspectiveCamera(45, 750 / 500, 1, 1000);
+        camera.position.set(0, 42, 38);
+        camera.lookAt(0, -2, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(750, 500);
+        renderer.shadowMap.enabled = true;
+        container.appendChild(renderer.domElement);
+
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        dirLight.position.set(20, 40, 20);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        const floorGeo = new THREE.PlaneGeometry(68, 48);
+        const floorMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+        const floor = new THREE.Mesh(floorGeo, floorMat);
+        floor.rotation.x = -Math.PI / 2;
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        const grid = new THREE.GridHelper(70, 35, 0x475569, 0x1e293b);
+        grid.position.y = 0.01;
+        scene.add(grid);
+
+        const centerGeo = new THREE.BoxGeometry(40, 0.2, 18);
+        const centerMat = new THREE.MeshBasicMaterial({ color: 0x334155, wireframe: true });
+        const centerZoneMesh = new THREE.Mesh(centerGeo, centerMat);
+        centerZoneMesh.position.set(0, 0.1, 0);
+        scene.add(centerZoneMesh);
+
+        const p1BaseMesh = new THREE.Mesh(new THREE.BoxGeometry(p1Base.w, 0.2, p1Base.d), new THREE.MeshStandardMaterial({ color: 0x166534, transparent: true, opacity: 0.4 }));
+        p1BaseMesh.position.set(p1Base.x, 0.05, p1Base.z);
+        scene.add(p1BaseMesh);
+
+        const p2BaseMesh = new THREE.Mesh(new THREE.BoxGeometry(p2Base.w, 0.2, p2Base.d), new THREE.MeshStandardMaterial({ color: 0x991b1b, transparent: true, opacity: 0.4 }));
+        p2BaseMesh.position.set(p2Base.x, 0.05, p2Base.z);
+        scene.add(p2BaseMesh);
+
+        const playerGeo = new THREE.CylinderGeometry(1.2, 1.2, 3, 16);
+        
+        const p1Mesh = new THREE.Mesh(playerGeo, new THREE.MeshStandardMaterial({ color: 0x06b6d4, emissive: 0x06b6d4, emissiveIntensity: 0.2 }));
+        p1Mesh.position.y = 1.5; p1Mesh.castShadow = true; scene.add(p1Mesh);
+
+        const p2Mesh = new THREE.Mesh(playerGeo, new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 0.2 }));
+        p2Mesh.position.y = 1.5; p2Mesh.castShadow = true; scene.add(p2Mesh);
+
+        const carryGeo = new THREE.SphereGeometry(0.7, 12, 12);
+        const p1CarryMesh = new THREE.Mesh(carryGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        p1CarryMesh.visible = false; scene.add(p1CarryMesh);
+
+        const p2CarryMesh = new THREE.Mesh(carryGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        p2CarryMesh.visible = false; scene.add(p2CarryMesh);
+
+        const batGeo = new THREE.RingGeometry(0, 3, 32);
+        const batP1Mesh = new THREE.Mesh(batGeo, new THREE.MeshBasicMaterial({ color: 0xeab308, side: THREE.DoubleSide, transparent: true, opacity: 0.5 }));
+        batP1Mesh.rotation.x = Math.PI/2; batP1Mesh.visible = false; scene.add(batP1Mesh);
+
+        const batP2Mesh = new THREE.Mesh(batGeo, new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide, transparent: true, opacity: 0.5 }));
+        batP2Mesh.rotation.x = Math.PI/2; batP2Mesh.visible = false; scene.add(batP2Mesh);
+
+        window.addEventListener('keydown', e => {
+            let k = e.key.toLowerCase(); keys[k] = true;
+            if (e.key === ' ' || e.code === 'Space') p1Attack();
+            if (e.key === 'Enter') p2Attack();
+        });
+        window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+        function p1Attack() {
+            if (!p1.isSwinging && !p1.isStunned) { p1.isSwinging = true; p1.swingTimer = 15; batP1Mesh.visible = true; checkBatHit(1); }
+        }
+        function p2Attack() {
+            if (!p2.isSwinging && !p2.isStunned) { p2.isSwinging = true; p2.swingTimer = 15; batP2Mesh.visible = true; checkBatHit(2); }
+        }
+
+        function toggleForceGold() { forceGoldSpawns = !forceGoldSpawns; if(forceGoldSpawns) forceOmegaSpawns = false; updateMutationButtons(); }
+        function toggleForceOmega() { forceOmegaSpawns = !forceOmegaSpawns; if(forceOmegaSpawns) forceGoldSpawns = false; updateMutationButtons(); }
+
+        // Core admin engine tools
+        function updateMutationButtons() {
+            document.getElementById('btn-force-gold').textContent = forceGoldSpawns ? "Force Gold Mode: ON" : "Force Gold Mode: OFF";
+            document.getElementById('btn-force-gold').style.background = forceGoldSpawns ? "#22c55e" : "#facc15";
+            document.getElementById('btn-force-omega').textContent = forceOmegaSpawns ? "Force Omega Mode: ON" : "Force Omega Mode: OFF";
+            document.getElementById('btn-force-omega').style.background = forceOmegaSpawns ? "#22c55e" : "#ec4899";
+        }
+
+        function adminGiveCash() { let amt = parseInt(document.getElementById('admCash').value); if(!isNaN(amt)) { p1Money = amt; p2Money = amt; updateUI(); } }
+
+        function formatMoney(num) {
+            if (num >= 1e15) return (num / 1e15).toFixed(2) + ' Quad';
+            if (num >= 1e12) return (num / 1e12).toFixed(2) + ' Tril';
+            if (num >= 1e9) return (num / 1e9).toFixed(2) + ' Bil';
+            if (num >= 1e6) return (num / 1e6).toFixed(2) + ' Mil';
+            return Math.floor(num).toLocaleString();
+        }
+
+        function updateUI() {
+            document.getElementById('p1-money-txt').textContent = formatMoney(p1Money);
+            document.getElementById('p1-rebirth-txt').textContent = p1Rebirths;
+            document.getElementById('p2-money-txt').textContent = formatMoney(p2Money);
+            document.getElementById('p2-rebirth-txt').textContent = p2Rebirths;
+        }
+
+        function updateLabelPosition(mesh, element) {
+            const tempV = new THREE.Vector3();
+            mesh.updateMatrixWorld(); tempV.setFromMatrixPosition(mesh.matrixWorld);
+            tempV.y += 2.2; tempV.project(camera);
+            element.style.left = `${(tempV.x * .5 + .5) * 750}px`;
+            element.style.top = `${(tempV.y * -.5 + .5) * 500}px`;
+        }
+
+        function create3DItemMesh(type, itemObj) {
+            const geo = new THREE.SphereGeometry(1, 16, 16);
+            let emitC = 0x000000;
+            if(itemObj.mutation === 'gold') emitC = 0xeab308;
+            if(itemObj.mutation === 'omega') emitC = 0xec4899;
+
+            const mat = new THREE.MeshStandardMaterial({ color: type.color, emissive: emitC, emissiveIntensity: itemObj.mutation !== 'none' ? 0.8 : 0.0, roughness: 0.2 });
+            const mesh = new THREE.Mesh(geo, mat); mesh.position.set(itemObj.x, 1, itemObj.z); mesh.castShadow = true; scene.add(mesh); itemObj.mesh = mesh;
+
+            let el = document.createElement('div'); el.className = 'three-label';
+            if(itemObj.mutation === 'gold') el.style.borderColor = '#facc15';
+            if(itemObj.mutation === 'omega') el.style.borderColor = '#ec4899';
+            
+            let labelPrefix = itemObj.mutation === 'omega' ? '💥 ' : (itemObj.mutation === 'gold' ? '⭐ ' : '$');
+            el.innerHTML = `<div style="font-size:16px">${type.emoji}</div><div>${labelPrefix}${formatMoney(itemObj.cost)}</div>`;
+            document.getElementById('html-labels-layer').appendChild(el); itemObj.el = el;
+        }
+
+        function autoSpawnWildItem() {
+            if (wildItems.length < 6) {
+                let type = Math.random() < 0.01 ? rareElephant : commonPool[Math.floor(Math.random() * commonPool.length)];
+                let id = 'wild-' + Date.now() + Math.floor(Math.random()*100);
+                let currentMutation = forceOmegaSpawns ? 'omega' : ((forceGoldSpawns || Math.random() < 0.18) ? 'gold' : 'none');
+
+                let finalCost = currentMutation === 'omega' ? type.cost * 5 : (currentMutation === 'gold' ? Math.floor(type.cost * 1.5) : type.cost);
+                let itemObj = { id: id, x: (Math.random() * 32) - 16, z: (Math.random() * 14) - 7, emoji: type.emoji, value: type.value, cost: finalCost, mutation: currentMutation, hexColor: type.color };
+                
+                if (type.name === 'StrawberryElephant') {
+                    document.getElementById('announcement-banner').style.display = 'block';
+                    setTimeout(() => { document.getElementById('announcement-banner').style.display = 'none'; }, 3000);
+                }
+                create3DItemMesh(type, itemObj); wildItems.push(itemObj);
+            }
+            setTimeout(autoSpawnWildItem, 3000);
+        }
+
+        function spawnAllBrainrots() {
+            const fullSet = [...commonPool, rareElephant];
+            fullSet.forEach((type, index) => {
+                let currentMutation = forceOmegaSpawns ? 'omega' : (forceGoldSpawns ? 'gold' : 'none');
+                let finalCost = currentMutation === 'omega' ? type.cost * 5 : (currentMutation === 'gold' ? Math.floor(type.cost * 1.5) : type.cost);
+                let itemObj = { id: 'w-stack-'+Date.now()+'-'+index, x: -15 + (index * 10) + (Math.random() * 4 - 2), z: (Math.random() * 12) - 6, emoji: type.emoji, value: type.value, cost: finalCost, mutation: currentMutation, hexColor: type.color };
+                create3DItemMesh(type, itemObj); wildItems.push(itemObj); 
+            });
+        }
+
+        function triggerRebirth(playerNum) {
+            if(playerNum === 1 && p1Money >= 1000) { 
+                p1Money = 10; p1Rebirths++; 
+                p1Units.forEach(u => scene.remove(u.mesh)); p1Units = []; 
+            } 
+            else if(playerNum === 2 && p2Money >= 1000) { 
+                p2Money = 10; p2Rebirths++; 
+                p2Units.forEach(u => scene.remove(u.mesh)); p2Units = []; 
+            }
+            updateUI();
+        }
+
+        function inside3DRect(px, pz, base) { return px >= (base.x - base.w/2) && px <= (base.x + base.w/2) && pz >= (base.z - base.d/2) && pz <= (base.z + base.d/2); }
+
+        function checkBatHit(attackerNum) {
+            let dist = Math.hypot((p1.x - p2.x), (p1.z - p2.z));
+            if (dist < 4.5) {
+                if (attackerNum === 1 && !p2.isStunned) { 
+                    p2.isStunned = true; p2.stunTimer = 120; 
+                    if (p2.holding) { addUnitToBase(1, p2.holding); p2.holding = null; } p1Money += 30; 
+                }
+                else if (attackerNum === 2 && !p1.isStunned) { 
+                    p1.isStunned = true; p1.stunTimer = 120; 
+                    if (p1.holding) { addUnitToBase(2, p1.holding); p1.holding = null; } p2Money += 30; 
+                }
+                updateUI();
+            }
+        }
+
+        function addUnitToBase(playerNum, holdingData) {
+            const base = playerNum === 1 ? p1Base : p2Base;
+            const currentUnits = playerNum === 1 ? p1Units : p2Units;
+            
+            const visualGeo = new THREE.BoxGeometry(1.6, 0.8, 1.6);
+            const visualMat = new THREE.MeshStandardMaterial({ 
+                color: holdingData.hexColor, 
+                roughness: 0.3,
+                emissive: holdingData.mutation === 'gold' ? 0xeab308 : (holdingData.mutation === 'omega' ? 0xec4899 : 0x000000),
+                emissiveIntensity: holdingData.mutation !== 'none' ? 0.6 : 0.0
+            });
+            const stackMesh = new THREE.Mesh(visualGeo, visualMat);
+            
+            let heightOffset = currentUnits.length * 0.9;
+            stackMesh.position.set(base.x, 0.4 + heightOffset, base.z);
+            scene.add(stackMesh);
+            
+            holdingData.mesh = stackMesh;
+            currentUnits.push(holdingData);
+        }
+
+        function updateGame() {
+            // --- FIXED ENGINE UPDATE REGISTRATION ---
+            p1Units.forEach(u => { p1Money += ((u.value * (u.mutation === 'omega' ? 1000 : (u.mutation === 'gold' ? 3 : 1))) / 60) * (1 + (p1Rebirths * 0.5)); });
+            p2Units.forEach(u => { p2Money += ((u.value * (u.mutation === 'omega' ? 1000 : (u.mutation === 'gold' ? 3 : 1))) / 60) * (1 + (p2Rebirths * 0.5)); });
+            
+            // This force-updates the interface strings to make your cash tick upward smoothly!
+            updateUI();
+
+            if (p1.isSwinging) { if (--p1.swingTimer <= 0) { p1.isSwinging = false; batP1Mesh.visible = false; } }
+            if (p2.isSwinging) { if (--p2.swingTimer <= 0) { p2.isSwinging = false; batP2Mesh.visible = false; } }
+            if (p1.isStunned) { if (--p1.stunTimer <= 0) p1.isStunned = false; }
+            if (p2.isStunned) { if (--p2.stunTimer <= 0) p2.isStunned = false; }
+
+            if (!p1.isStunned) {
+                if (keys['w']) p1.z -= p1.speed; if (keys['s']) p1.z += p1.speed;
+                if (keys['a']) p1.x -= p1.speed; if (keys['d']) p1.x += p1.speed;
+                p1.x = Math.max(-33, Math.min(33, p1.x)); p1.z = Math.max(-23, Math.min(23, p1.z));
+            }
+            if (!p2.isStunned) {
+                if (keys['arrowup']) p2.z -= p2.speed; if (keys['arrowdown']) p2.z += p2.speed;
+                if (keys['arrowleft']) p2.x -= p2.speed; if (keys['arrowright']) p2.x += p2.speed;
+                p2.x = Math.max(-33, Math.min(33, p2.x)); p2.z = Math.max(-23, Math.min(23, p2.z));
+            }
+
+            p1Mesh.position.set(p1.x, 1.5, p1.z); p2Mesh.position.set(p2.x, 1.5, p2.z);
+            batP1Mesh.position.set(p1.x, 0.2, p1.z); batP2Mesh.position.set(p2.x, 0.2, p2.z);
+
+            if (p1.holding) {
+                p1CarryMesh.position.set(p1.x, 3.6, p1.z);
+                p1CarryMesh.material.color.setHex(p1.holding.hexColor);
+                p1CarryMesh.visible = true;
+            } else { p1CarryMesh.visible = false; }
+
+            if (p2.holding) {
+                p2CarryMesh.position.set(p2.x, 3.6, p2.z);
+                p2CarryMesh.material.color.setHex(p2.holding.hexColor);
+                p2CarryMesh.visible = true;
+            } else { p2CarryMesh.visible = false; }
+
+            if (!p1.holding && !p1.isStunned) {
+                for (let i = wildItems.length - 1; i >= 0; i--) {
+                    let item = wildItems[i];
+                    if (Math.hypot(p1.x - item.x, p1.z - item.z) < 3.2 && p1Money >= item.cost) {
+                        p1Money -= item.cost; p1.holding = { emoji: item.emoji, value: item.value, mutation: item.mutation, hexColor: item.hexColor };
+                        scene.remove(item.mesh); item.el.remove(); wildItems.splice(i, 1); break;
+                    }
+                }
+            }
+            if (!p2.holding && !p2.isStunned) {
+                for (let i = wildItems.length - 1; i >= 0; i--) {
+                    let item = wildItems[i];
+                    if (Math.hypot(p2.x - item.x, p2.z - item.z) < 3.2 && p2Money >= item.cost) {
+                        p2Money -= item.cost; p2.holding = { emoji: item.emoji, value: item.value, mutation: item.mutation, hexColor: item.hexColor };
+                        scene.remove(item.mesh); item.el.remove(); wildItems.splice(i, 1); break;
+                    }
+                }
+            }
+
+            if(p1.holding && inside3DRect(p1.x, p1.z, p1Base)) { addUnitToBase(1, p1.holding); p1.holding = null; p1Money += 20; }
+            if(p2.holding && inside3DRect(p2.x, p2.z, p2Base)) { addUnitToBase(2, p2.holding); p2.holding = null; p2Money += 20; }
+
+            if(inside3DRect(p1.x, p1.z, p2Base) && p2Units.length > 0 && !p1.holding && !p1.isStunned) {
+                if(++p1.stealProgress >= 90) { 
+                    let stolen = p2Units.pop();
+                    scene.remove(stolen.mesh);
+                    p1.holding = stolen; p1.stealProgress = 0; 
+                }
+            } else { p1.stealProgress = 0; }
+
+            if(inside3DRect(p2.x, p2.z, p1Base) && p1Units.length > 0 && !p2.holding && !p2.isStunned) {
+                if(++p2.stealProgress >= 90) { 
+                    let stolen = p1Units.pop();
+                    scene.remove(stolen.mesh);
+                    p2.holding = stolen; p2.stealProgress = 0; 
+                }
+            } else { p2.stealProgress = 0; }
+
+            wildItems.forEach(item => { if (item.mesh) item.mesh.rotation.y += 0.02; updateLabelPosition(item.mesh, item.el); });
+        }
+
+        function animate() { requestAnimationFrame(animate); updateGame(); renderer.render(scene, camera); }
+
+        autoSpawnWildItem(); updateUI(); animate();
+    </script>
+</body>
+</html>
